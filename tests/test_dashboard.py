@@ -618,6 +618,16 @@ class TlsTest(unittest.TestCase):
             time.sleep(0.1)
         self.assertNotEqual(fingerprint(), before)
 
+    def test_make_cert_name(self):
+        out = subprocess.run([sys.executable, os.path.join(DASHBOARD, "nipovpn-dashboard.py"), "make-cert",
+                              "--host", "vpn.example.com", "--dir", self.tmp, "--name", "server"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(os.stat(os.path.join(self.tmp, "server.key")).st_mode & 0o777, 0o600)
+        text = subprocess.run(["openssl", "x509", "-in", os.path.join(self.tmp, "server.crt"), "-noout", "-text"],
+                              check=True, capture_output=True, text=True).stdout
+        self.assertIn("DNS:vpn.example.com", text)
+
     def test_bad_certificate_is_reported_at_startup(self):
         settings = os.path.join(self.tmp, "bad.yaml")
         with open(settings, "w") as f:

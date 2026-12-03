@@ -104,7 +104,13 @@ It is separate from the server: its own config and its own systemd service.
 | `/usr/lib/nipovpn-dashboard`                   | The program                                                |
 
 Upgrades keep your config and restart a running dashboard. `apt purge` also
-removes the config and the certificate made by `make-cert`.
+removes the config and the dashboard certificate.
+
+Installing also creates self-signed certificates for the server's first IP
+address (and localhost), when they do not exist yet:
+`/etc/nipovpn-dashboard/dashboard.crt` and `dashboard.key` for the dashboard, and
+`/etc/nipovpn/server.crt` and `server.key` for the nipovpn server. Purging keeps
+the server's certificate.
 
 1. Choose a password and put its hash in `/etc/nipovpn-dashboard/config.yaml`:
 
@@ -189,14 +195,19 @@ Changes apply when the dashboard restarts (`systemctl restart nipovpn-dashboard`
 ## HTTPS
 
 With TLS on, you can open the dashboard directly instead of through an SSH
-tunnel. Create a self-signed certificate for the address you open it with:
+tunnel. The package creates a self-signed certificate in
+`/etc/nipovpn-dashboard/dashboard.crt` and `dashboard.key`. To create it for
+another address, such as a host name, remove both files and run:
 
 ```bash
 sudo nipovpn-dashboard make-cert --host 203.0.113.10    # the server's IP or host name
 # writes /etc/nipovpn-dashboard/dashboard.crt and dashboard.key (key readable by root only)
 ```
 
-and set in `/etc/nipovpn-dashboard/config.yaml`:
+The same command makes the nipovpn server's certificate:
+`sudo nipovpn-dashboard make-cert --host 203.0.113.10 --dir /etc/nipovpn --name server`.
+
+Then set in `/etc/nipovpn-dashboard/config.yaml`:
 
 ```yaml
 listenIp: "0.0.0.0"
