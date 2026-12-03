@@ -723,6 +723,14 @@
     const onChange = () => {
       const value = readInput(field, input);
       if (field.type === "bool") control.querySelector("span").textContent = value ? "On" : "Off";
+      // Fields that cannot both be on: turning this one on turns the other off.
+      if (value === true && field.excludes) {
+        const other = $(`f-${field.excludes}`);
+        if (other && other.checked) {
+          other.checked = false;
+          other.dispatchEvent(new Event("change"));
+        }
+      }
       if (sameValue(value, field.value)) edits.delete(field.id);
       else edits.set(field.id, value);
       row.classList.toggle("dirty", edits.has(field.id));

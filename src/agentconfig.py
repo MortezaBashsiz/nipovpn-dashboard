@@ -31,12 +31,16 @@ def agent_config(server_cfg, user, address, port):
 
     agent_block = {key: moved(key, default) for key, default in AGENT_DEFAULTS.items()}
     agent_block.update(serverIp=address, serverPort=int(port), token=user["token"])
+    tunnel = bool(general.get("tunnelEnable", False))
+    if tunnel:
+        # Tunnel mode and connection reuse cannot both be on.
+        agent_block["connectionReuse"] = False
 
     return {
         "general": {
             "aesEnable": bool(general.get("aesEnable", True)),
             "timeout": general.get("timeout", 10),
-            "tunnelEnable": bool(general.get("tunnelEnable", False)),
+            "tunnelEnable": tunnel,
             "tlsEnable": bool(general.get("tlsEnable", False)),
             "traffic": str(general.get("traffic", "both")),
         },
