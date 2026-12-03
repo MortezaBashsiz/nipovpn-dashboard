@@ -5,6 +5,24 @@ if [ "$1" = "configure" ]; then
     chmod 0700 /etc/nipovpn-dashboard || true
     chmod 0600 /etc/nipovpn-dashboard/config.yaml || true
 
+    # Self-signed certificates for the dashboard and the nipovpn server, unless
+    # they already exist. They are for the server's first IP address (and
+    # localhost); make-cert --host creates them for another address.
+    if command -v openssl >/dev/null 2>&1; then
+        HOST="$(hostname -I 2>/dev/null | awk '{print $1}')"
+        HOST="${HOST:-127.0.0.1}"
+        if [ ! -e /etc/nipovpn-dashboard/dashboard.crt ] && [ ! -e /etc/nipovpn-dashboard/dashboard.key ]; then
+            nipovpn-dashboard make-cert --host "$HOST" --dir /etc/nipovpn-dashboard >/dev/null \
+                || echo "warning: could not create the dashboard certificate" >&2
+        fi
+        if [ ! -e /etc/nipovpn/server.crt ] && [ ! -e /etc/nipovpn/server.key ]; then
+            nipovpn-dashboard make-cert --host "$HOST" --dir /etc/nipovpn --name server >/dev/null \
+                || echo "warning: could not create the nipovpn server certificate" >&2
+        fi
+    else
+        echo "openssl is not installed, so no TLS certificates were created" >&2
+    fi
+
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload >/dev/null 2>&1 || true
         # Restart an upgraded dashboard that was running.
@@ -21,8 +39,9 @@ NipoVPN dashboard installed. To start it:
   2. put the output in passwordHash in /etc/nipovpn-dashboard/config.yaml
   3. systemctl enable --now nipovpn-dashboard
   4. ssh -N -L 8090:127.0.0.1:8090 root@this-server, then open http://127.0.0.1:8090/
-For HTTPS instead of an SSH tunnel: nipovpn-dashboard make-cert --host <server IP>
-and set tlsEnable, tlsCertFile and tlsKeyFile in the same file.
+For HTTPS instead of an SSH tunnel: set tlsEnable: true (and listenIp: 0.0.0.0)
+in the same file. The certificate is /etc/nipovpn-dashboard/dashboard.crt.
+A certificate for the nipovpn server is in /etc/nipovpn/server.crt and server.key.
 
 MSG
     fi

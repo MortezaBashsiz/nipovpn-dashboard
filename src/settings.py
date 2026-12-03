@@ -45,8 +45,9 @@ def _f(id, section, label, type, default, help="", **kw):
 
 FIELDS = [
     _f("general.tunnelEnable", "link", "Tunnel mode", "bool", False,
-       "On: a TCP/TLS tunnel between agent and server. Off: the agent polls the server over HTTP.",
-       agents=True),
+       "On: a TCP/TLS tunnel between agent and server. Off: the agent polls the server over HTTP. "
+       "Cannot be on together with connection reuse.",
+       agents=True, excludes="agent.connectionReuse"),
     _f("general.tlsEnable", "link", "TLS", "bool", False,
        "TLS between agent and server. Needs a certificate (below).", agents=True, restart=True),
     _f("general.aesEnable", "link", "AES-256-GCM encryption", "bool", True,
@@ -104,7 +105,8 @@ FIELDS = [
     _f("agent.pullTimeout", "agent", "Poll interval", "int", 1,
        "Base interval between polls in polling mode.", min=0, max=65535, unit="ms", moved=True),
     _f("agent.connectionReuse", "agent", "Reuse connections", "bool", False,
-       "Send requests over one kept-alive connection instead of a new one each time.", moved=True),
+       "Send requests over one kept-alive connection instead of a new one each time. "
+       "Cannot be on together with tunnel mode.", moved=True, excludes="general.tunnelEnable"),
     _f("agent.httpVersion", "agent", "HTTP version", "enum", "1.1", "", options=["1.1", "1.0"]),
     _f("agent.userAgent", "agent", "User agent", "str", "NipoAgent",
        "The User-Agent header the agent sends.", max=500),
@@ -220,6 +222,16 @@ def plan(doc, requested):
     if after["general.traffic"] == "udp" and after["agent.protocol"] != "socks5":
         raise ValueError("UDP only traffic needs the agent's local protocol to be SOCKS5 "
                          "(an HTTP proxy carries only TCP)")
+
+    # Fields that cannot both be on: the one just turned on wins and the other goes off.
+    for id in changed[:]:
+        other = BY_ID[id].get("excludes")
+        if not (other and after[id] and after[other]):
+            continue
+        if other in changed:
+            raise ValueError(f"{BY_ID[id]['label']} and {BY_ID[other]['label'].lower()} cannot both be on")
+        after[other] = False
+        changed.append(other)
 
     warnings = []
     if after["general.tlsEnable"]:

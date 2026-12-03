@@ -26,14 +26,16 @@ listenPort: 8090
 
 # tlsEnable: bool (default: false). Serve the dashboard over HTTPS.
 # tlsCertFile, tlsKeyFile: the certificate (PEM, chain allowed) and its key.
-#   A self-signed one: nipovpn-dashboard make-cert --host <server IP or name>
-#   (writes /etc/nipovpn-dashboard/dashboard.crt and dashboard.key). You can
+#   The package creates a self-signed one for the server's IP address in
+#   /etc/nipovpn-dashboard/dashboard.crt and dashboard.key. To create it again
+#   for another address, remove both files and run
+#   nipovpn-dashboard make-cert --host <server IP or name>. You can
 #   also use a certificate from a CA, such as Let's Encrypt. A renewed
 #   certificate is loaded within a minute, or at once with
 #   systemctl reload nipovpn-dashboard.
 tlsEnable: false
-tlsCertFile: ""
-tlsKeyFile: ""
+tlsCertFile: "/etc/nipovpn-dashboard/dashboard.crt"
+tlsKeyFile: "/etc/nipovpn-dashboard/dashboard.key"
 
 # passwordHash: the hash of the dashboard password. Create it with
 #   nipovpn-dashboard hash-password

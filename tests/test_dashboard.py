@@ -239,6 +239,17 @@ class SettingsTest(unittest.TestCase):
         serverconfig._check_values(yaml.safe_load(text), new, {("general", "traffic"): "tcp"})
         self.assertEqual(yaml.safe_load(new)["general"]["traffic"], "tcp")
 
+    def test_tunnel_mode_and_connection_reuse_exclude_each_other(self):
+        doc = {"general": {"tunnelEnable": False}, "server": {}, "agent": {"connectionReuse": True}}
+        changes, changed, _ = server_settings.plan(doc, {"general.tunnelEnable": True})
+        self.assertEqual(changes, {("general", "tunnelEnable"): True, ("agent", "connectionReuse"): False})
+        doc = {"general": {"tunnelEnable": True}, "server": {}, "agent": {"connectionReuse": False}}
+        changes, _, _ = server_settings.plan(doc, {"agent.connectionReuse": True})
+        self.assertEqual(changes, {("agent", "connectionReuse"): True, ("general", "tunnelEnable"): False})
+        with self.assertRaises(ValueError):
+            server_settings.plan({"general": {}, "server": {}, "agent": {}},
+                                 {"general.tunnelEnable": True, "agent.connectionReuse": True})
+
     def test_moved_settings_are_read_from_general(self):
         doc = {"general": {"bufferSize": 1024}, "server": {}, "agent": {}}
         self.assertEqual(server_settings.current(doc)["server.bufferSize"], 1024)
@@ -606,6 +617,16 @@ class TlsTest(unittest.TestCase):
         while time.time() < deadline and fingerprint() == before:
             time.sleep(0.1)
         self.assertNotEqual(fingerprint(), before)
+
+    def test_make_cert_name(self):
+        out = subprocess.run([sys.executable, os.path.join(DASHBOARD, "nipovpn-dashboard.py"), "make-cert",
+                              "--host", "vpn.example.com", "--dir", self.tmp, "--name", "server"],
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(os.stat(os.path.join(self.tmp, "server.key")).st_mode & 0o777, 0o600)
+        text = subprocess.run(["openssl", "x509", "-in", os.path.join(self.tmp, "server.crt"), "-noout", "-text"],
+                              check=True, capture_output=True, text=True).stdout
+        self.assertIn("DNS:vpn.example.com", text)
 
     def test_bad_certificate_is_reported_at_startup(self):
         settings = os.path.join(self.tmp, "bad.yaml")

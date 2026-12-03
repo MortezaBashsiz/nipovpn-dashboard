@@ -4,6 +4,8 @@
     nipovpn-dashboard --config /etc/nipovpn-dashboard/config.yaml
     nipovpn-dashboard hash-password            # prints a passwordHash for the config
     nipovpn-dashboard make-cert --host 1.2.3.4 # creates a self-signed TLS certificate
+    nipovpn-dashboard make-cert --host 1.2.3.4 --dir /etc/nipovpn --name server
+                                               # the same for the nipovpn server
 
 It runs beside the server and never talks to it directly: it edits the
 server.users block of the server's config and asks the server to reload,
@@ -221,8 +223,11 @@ class CertificateWatcher:
             self.stamp = stamp
 
 
-def make_cert(host, directory, days):
-    """Creates a self-signed certificate for host with openssl; returns (cert, key) paths."""
+def make_cert(host, directory, days, name="dashboard"):
+    """Creates a self-signed certificate <name>.crt and <name>.key for host with openssl;
+    returns (cert, key) paths."""
+    if not re.match(r"^[A-Za-z0-9._-]{1,64}$", name) or name.startswith("."):
+        sys.exit(f"{name!r} is not a valid file name")
     try:
         ipaddress.ip_address(host)
         san = f"IP:{host}"
@@ -230,7 +235,8 @@ def make_cert(host, directory, days):
         if not re.match(r"^[A-Za-z0-9.-]{1,253}$", host):
             sys.exit(f"{host!r} is not an IP address or host name")
         san = f"DNS:{host}"
-    cert, key = os.path.join(directory, "dashboard.crt"), os.path.join(directory, "dashboard.key")
+    cert, key = os.path.join(directory, f"{name}.crt"), os.path.join(directory, f"{name}.key")
+    sans = [san] + [s for s in ("DNS:localhost", "IP:127.0.0.1") if s != san]
     for path in (cert, key):
         if os.path.exists(path):
             sys.exit(f"{path} already exists; remove it first to create a new one")
@@ -239,7 +245,7 @@ def make_cert(host, directory, days):
     try:
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
                         "-nodes", "-days", str(days), "-subj", f"/CN={host}",
-                        "-addext", f"subjectAltName={san},DNS:localhost,IP:127.0.0.1",
+                        "-addext", "subjectAltName=" + ",".join(sans),
                         "-keyout", key, "-out", cert], check=True, capture_output=True, text=True)
     except FileNotFoundError:
         sys.exit("openssl is needed: apt install openssl")
@@ -866,20 +872,26 @@ def main():
     parser = argparse.ArgumentParser(description="NipoVPN dashboard")
     parser.add_argument("command", nargs="?", choices=["serve", "hash-password", "make-cert"], default="serve")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help=f"dashboard settings (default: {DEFAULT_CONFIG})")
-    parser.add_argument("--host", help="make-cert: the IP address or host name you open the dashboard with")
+    parser.add_argument("--host", help="make-cert: the IP address or host name clients connect to")
     parser.add_argument("--dir", default=DEFAULT_CERT_DIR,
-                        help=f"make-cert: where to write dashboard.crt and dashboard.key (default: {DEFAULT_CERT_DIR})")
+                        help=f"make-cert: where to write the certificate and key (default: {DEFAULT_CERT_DIR})")
+    parser.add_argument("--name", default="dashboard",
+                        help="make-cert: file name of the certificate and key, without .crt and .key "
+                             "(default: dashboard; use server for the nipovpn server)")
     parser.add_argument("--days", type=int, default=3650, help="make-cert: validity in days (default: 3650)")
     args = parser.parse_args()
 
     if args.command == "make-cert":
         if not args.host:
-            parser.error("make-cert needs --host, the IP address or host name you open the dashboard with")
-        cert, key = make_cert(args.host, args.dir, args.days)
-        print(f"created {cert} and {key}. Put this in {args.config}:\n"
-              f"tlsEnable: true\ntlsCertFile: \"{cert}\"\ntlsKeyFile: \"{key}\"\n"
-              f"Browsers warn about a self-signed certificate; check its fingerprint once:\n"
-              f"  openssl x509 -in {cert} -noout -fingerprint -sha256")
+            parser.error("make-cert needs --host, the IP address or host name clients connect to")
+        cert, key = make_cert(args.host, args.dir, args.days, args.name)
+        if args.name == "dashboard":
+            print(f"created {cert} and {key}. Put this in {args.config}:\n"
+                  f"tlsEnable: true\ntlsCertFile: \"{cert}\"\ntlsKeyFile: \"{key}\"\n"
+                  f"Browsers warn about a self-signed certificate; check its fingerprint once:\n"
+                  f"  openssl x509 -in {cert} -noout -fingerprint -sha256")
+        else:
+            print(f"created {cert} and {key}")
         return
 
     if args.command == "hash-password":
