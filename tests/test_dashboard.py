@@ -232,6 +232,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(changes, {("general", "traffic"): "tcp"})
         changes, _, _ = server_settings.plan(doc, {"general.traffic": "udp", "agent.protocol": "socks5"})
         self.assertEqual(changes[("general", "traffic")], "udp")
+        changes, _, _ = server_settings.plan(doc, {"general.traffic": "udp", "agent.protocol": "mixed"})
+        self.assertEqual(changes[("agent", "protocol")], "mixed")
 
         # A config from before the setting existed gets the key added to general.
         text = "general:\n  timeout: 10\nlog:\n  logLevel: INFO\n"

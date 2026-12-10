@@ -55,7 +55,7 @@ FIELDS = [
        agents=True),
     _f("general.traffic", "link", "Traffic", "enum", "both",
        "Which traffic is relayed. TCP and UDP is needed for a full-device VPN (DNS, QUIC, calls, games). "
-       "UDP only needs the agent's local protocol to be SOCKS5.",
+       "UDP only needs the agent's local protocol to be SOCKS5 or mixed.",
        options=["both", "tcp", "udp"], optionLabels={"both": "TCP and UDP", "tcp": "TCP only", "udp": "UDP only"},
        agents=True),
     _f("general.timeout", "link", "I/O timeout", "int", 10,
@@ -90,7 +90,8 @@ FIELDS = [
        "The public IP or host name agents connect to; put in shared configs and links. "
        "publicAddress in the dashboard config, or an address typed in the Share dialog, takes precedence."),
     _f("agent.protocol", "agent", "Local protocol", "enum", "socks5",
-       "What applications use to connect to the agent.", options=["socks5", "http"], moved=True),
+       "What applications use to connect to the agent. Mixed serves SOCKS5 and HTTP on the same port.",
+       options=["socks5", "http", "mixed"], moved=True),
     _f("agent.listenIp", "agent", "Agent listen address", "ip", "127.0.0.1",
        "127.0.0.1 for the device itself; 0.0.0.0 to share the agent on the local network."),
     _f("agent.listenPort", "agent", "Agent listen port", "int", 8080, "", min=1, max=65535),
@@ -219,8 +220,8 @@ def plan(doc, requested):
             after[id] = value
             changed.append(id)
 
-    if after["general.traffic"] == "udp" and after["agent.protocol"] != "socks5":
-        raise ValueError("UDP only traffic needs the agent's local protocol to be SOCKS5 "
+    if after["general.traffic"] == "udp" and after["agent.protocol"] == "http":
+        raise ValueError("UDP only traffic needs the agent's local protocol to be SOCKS5 or mixed "
                          "(an HTTP proxy carries only TCP)")
 
     # Fields that cannot both be on: the one just turned on wins and the other goes off.
