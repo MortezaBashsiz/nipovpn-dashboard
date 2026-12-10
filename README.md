@@ -69,7 +69,7 @@ Two kinds of settings need more than a reload:
 **Traffic** (`general.traffic`) chooses what the server relays: TCP and UDP
 (the default, needed for a full-device VPN), TCP only or UDP only. Shared agent
 configs and `nipovpn://` links carry the same value. UDP only needs the agent's
-local protocol to be SOCKS5.
+local protocol to be SOCKS5 or mixed.
 
 The **Agent template** section is the `agent:` block of the server's config. The
 server does not use it; the dashboard builds shared agent configs and links
